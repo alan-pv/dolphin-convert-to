@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Service
+MimeType=video/*;
+Actions=convertto-53-gif;
+X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
+X-KDE-Submenu=Convert to
+X-KDE-Submenu[es]=Convertir a
+
+[Desktop Action convertto-53-gif]
+Name=Animated GIF (.gif)
+Name[es]=GIF animado (.gif)
+Icon=image-gif
+Exec=@BIN@ gif %F

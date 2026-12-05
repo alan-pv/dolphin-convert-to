@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Service
+MimeType=image/png;image/jpeg;image/webp;image/bmp;image/tiff;image/gif;image/jxl;image/svg+xml;image/vnd.microsoft.icon;image/x-icon;
+ExcludeServiceTypes=image/x-dcraw
+X-KDE-MinNumberOfUrls=2
+Actions=convertto-02-pdfmerge;
+X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
+X-KDE-Submenu=Convert to
+X-KDE-Submenu[es]=Convertir a
+
+[Desktop Action convertto-02-pdfmerge]
+Name=Merge into one PDF (.pdf)
+Name[es]=Unir en un PDF (.pdf)
+Icon=dolphin-convert-to-pdf
+Exec=@BIN@ pdf-merge %F

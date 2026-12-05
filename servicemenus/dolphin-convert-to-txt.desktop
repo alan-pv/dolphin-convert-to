@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/pdf;application/msword;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.oasis.opendocument.text;application/rtf;text/rtf;
+Actions=convertto-12-txt;
+X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
+X-KDE-Submenu=Convert to
+X-KDE-Submenu[es]=Convertir a
+
+[Desktop Action convertto-12-txt]
+Name=Text (.txt)
+Name[es]=Texto (.txt)
+Icon=text-plain
+Exec=@BIN@ txt %F

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Service
+MimeType=audio/*;
+ExcludeServiceTypes=audio/mp4,audio/x-m4a,audio/x-mpegurl,audio/mpegurl,audio/x-scpls,audio/x-ms-asx,audio/midi,audio/x-midi,audio/prs.sid
+Actions=convertto-64-m4a;
+X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
+X-KDE-Submenu=Convert to
+X-KDE-Submenu[es]=Convertir a
+
+[Desktop Action convertto-64-m4a]
+Name=M4A audio (.m4a)
+Name[es]=Audio M4A (.m4a)
+Icon=audio-mp4
+Exec=@BIN@ m4a %F

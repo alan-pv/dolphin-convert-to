@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Service
+MimeType=audio/*;
+ExcludeServiceTypes=audio/x-wav,audio/wav,audio/vnd.wave,audio/x-mpegurl,audio/mpegurl,audio/x-scpls,audio/x-ms-asx,audio/midi,audio/x-midi,audio/prs.sid
+Actions=convertto-62-wav;
+X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
+X-KDE-Submenu=Convert to
+X-KDE-Submenu[es]=Convertir a
+
+[Desktop Action convertto-62-wav]
+Name=WAV audio (.wav)
+Name[es]=Audio WAV (.wav)
+Icon=audio-x-wav
+Exec=@BIN@ wav %F

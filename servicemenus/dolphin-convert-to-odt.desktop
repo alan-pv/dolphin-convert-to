@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/msword;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.oasis.opendocument.text;application/rtf;text/rtf;
+ExcludeServiceTypes=application/vnd.oasis.opendocument.text
+Actions=convertto-11-odt;
+X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
+X-KDE-Submenu=Convert to
+X-KDE-Submenu[es]=Convertir a
+
+[Desktop Action convertto-11-odt]
+Name=LibreOffice Writer (.odt)
+Name[es]=LibreOffice Writer (.odt)
+Icon=x-office-document
+Exec=@BIN@ odt %F

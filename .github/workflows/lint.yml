@@ -1,0 +1,22 @@
+name: Lint
+
+on: [push, pull_request]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ShellCheck
+        run: shellcheck -S warning bin/dolphin-convert-to install.sh uninstall.sh make-package.sh
+      - name: Service menus are up to date
+        run: |
+          python3 tools/gen-servicemenus.py
+          git diff --exit-code servicemenus
+      - name: Validate .desktop files
+        run: |
+          sudo apt-get install -y desktop-file-utils >/dev/null
+          # Service menus use KDE keys that desktop-file-validate does not know; anything else fails
+          errors=$(for f in servicemenus/*.desktop; do desktop-file-validate "$f"; done |
+                   grep -v -E 'only valid for type "Application"|required key "Name" in group "Desktop Entry"|ExcludeServiceTypes|X-KDE-' || true)
+          if [ -n "$errors" ]; then echo "$errors"; exit 1; fi

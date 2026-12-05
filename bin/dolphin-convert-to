@@ -1,0 +1,359 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Convert To — file conversions from Dolphin's right-click menu.
+# https://github.com/alan-pv/dolphin-convert-to
+#
+# Usage: dolphin-convert-to <format> FILE...
+#        dolphin-convert-to --version | --help
+# Results are written next to the originals and never overwrite anything:
+# "name.ext", or "name (1).ext", "name (2).ext"...
+set -u
+VERSION=1.0.0
+
+# --- What can be converted to what --------------------------------------------------------------
+# The menu (tools/gen-servicemenus.py) offers a subset of this: the script also accepts
+# audio formats other than MP3 for videos, which the menu leaves out to stay short.
+declare -A TARGETS=(
+  [pdf]="docx txt png jpg"
+  [document]="pdf docx odt txt"
+  [spreadsheet]="pdf xlsx ods csv"
+  [presentation]="pdf pptx odp"
+  [image]="pdf png jpg webp ico"
+  [video]="mp4 mkv webm gif mp3 ogg wav flac m4a"
+  [audio]="mp3 ogg wav flac m4a"
+)
+
+usage() {
+  cat <<EOF
+Convert To $VERSION — file conversions for Dolphin
+
+Usage: $(basename -- "$0") <format> FILE...
+
+  PDF                         → docx txt png jpg
+  Word, ODT, RTF              → pdf docx odt txt
+  Excel, ODS, CSV             → pdf xlsx ods csv
+  PowerPoint, ODP             → pdf pptx odp
+  PNG JPG WebP BMP TIFF GIF JXL SVG ICO
+                              → pdf png jpg webp ico, or pdf-merge (all images into one PDF)
+  Video                       → mp4 mkv webm gif mp3 (also ogg wav flac m4a)
+  Audio                       → mp3 ogg wav flac m4a
+
+Results go next to the originals and never overwrite existing files.
+The exit status is 1 if any file could not be converted.
+EOF
+}
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+  -V|--version) echo "Convert To $VERSION"; exit 0 ;;
+  "") usage >&2; exit 2 ;;
+esac
+fmt="$1"; shift
+[ $# -gt 0 ] || { usage >&2; exit 2; }
+
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}/dolphin-convert-to"
+PDF2DOCX_PY="$DATA/venv/bin/python"
+
+# --- Messages (English, Spanish) -----------------------------------------------------------------
+case "${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}}" in es*) ES=1 ;; *) ES=0 ;; esac
+t() { if [ $ES = 1 ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
+NL=$'\n'
+TITLE="$(t 'Convert to' 'Convertir a')"
+
+notify() { notify-send -a "Convert To" -i document-export "$1" 2>/dev/null || true; }
+error()  {  # error <message with real newlines>
+  printf '%s\n' "$1" >&2
+  if command -v kdialog >/dev/null; then kdialog --title "$TITLE" --error "$1" 2>/dev/null
+  else notify-send -u critical -a "Convert To" -i dialog-error "$TITLE" "$1" 2>/dev/null || true; fi
+}
+
+# --- Dependencies ---------------------------------------------------------------------------------
+if command -v magick >/dev/null; then IM=(magick); IDENTIFY=(magick identify)
+else IM=(convert); IDENTIFY=(identify); fi
+need() {  # need <command> <package>
+  command -v "$1" >/dev/null && return 0
+  error "$(t "Missing program: $1${NL}${NL}Install the \"$2\" package and try again." \
+             "Falta el programa: $1${NL}${NL}Instala el paquete \"$2\" y vuelve a intentar.")"
+  exit 1
+}
+need_im() { command -v "${IM[0]}" >/dev/null || need magick ImageMagick; }
+has_pdf2docx() { [ -x "$PDF2DOCX_PY" ] && "$PDF2DOCX_PY" -c 'import pdf2docx' >/dev/null 2>&1; }
+
+# --- Temporary files: always removed, whatever happens --------------------------------------------
+TMPS=()
+cleanup() { [ ${#TMPS[@]} -eq 0 ] || rm -rf -- "${TMPS[@]}"; }
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+# A hidden temporary file in the destination folder (same filesystem, so publishing it is a
+# link/rename). Its name contains no user text, so no tool interprets it.
+tmpfile() {  # tmpfile <dir> <ext>  → sets $REPLY (not printed: TMPS must be updated in this shell)
+  REPLY="$(mktemp -p "$1" --suffix=".$2" .dolphin-convert-to.XXXXXX 2>/dev/null)" || return 1
+  TMPS+=("$REPLY")
+}
+
+exists() { [ -e "$1" ] || [ -L "$1" ]; }
+free_path() {  # free_path <base without extension> <ext>
+  local base="$1" ext="$2" p="$1.$2" n=1
+  while exists "$p"; do p="$base ($n).$ext"; n=$((n+1)); done
+  printf '%s' "$p"
+}
+
+# Give a finished temporary file its final name, never replacing an existing file.
+publish() {  # publish <tmp> <base> <ext>  → sets $final
+  local tmp="$1" i p
+  for ((i = 0; i < 100; i++)); do
+    p="$(free_path "$2" "$3")"
+    if ln -- "$tmp" "$p" 2>/dev/null; then rm -f -- "$tmp"; final="$p"; return 0; fi
+    exists "$p" && continue                       # the name was taken meanwhile
+    # Filesystem without hard links: mv -n, then check that it really moved
+    mv -n -- "$tmp" "$p" 2>/dev/null
+    if [ ! -e "$tmp" ] && exists "$p"; then final="$p"; return 0; fi
+    return 1
+  done
+  return 1
+}
+
+ext_of() { local n="${1##*/}"; case "$n" in *.*) n="${n##*.}"; printf '%s' "${n,,}" ;; esac; }
+
+has_stream() {  # has_stream <file> <v|a>  (cover art does not count as video)
+  local out
+  out="$(ffprobe -v error -select_streams "$2" -show_entries stream=codec_type:stream_disposition=attached_pic \
+         -of csv=p=0 "$1" 2>/dev/null)" || return 1
+  grep -q -E '^(video|audio),0' <<<"$out"
+}
+
+kind_of() {  # kind_of <file>
+  case "$(ext_of "$1")" in
+    pdf) echo pdf; return ;;
+    doc|docx|docm|dot|dotx|dotm|odt|ott|fodt|rtf) echo document; return ;;
+    xls|xlsx|xlsm|xlsb|xlt|xltx|xltm|ods|ots|fods|csv) echo spreadsheet; return ;;
+    ppt|pptx|pptm|pps|ppsx|pot|potx|potm|odp|otp|fodp) echo presentation; return ;;
+    png|apng|jpg|jpeg|jpe|jfif|webp|bmp|dib|tif|tiff|gif|jxl|svg|svgz|ico) echo image; return ;;
+    mp4|m4v|mkv|webm|mov|avi|wmv|flv|mpeg|mpg|3gp|ts|mts|m2ts|ogv|vob) echo video; return ;;
+    mp3|ogg|oga|opus|wav|flac|m4a|aac|wma|mka|aif|aiff|ape|wv|ac3|amr) echo audio; return ;;
+  esac
+  # No extension or an unknown one: look at the content
+  case "$(file -b --mime-type -- "$1" 2>/dev/null)" in
+    application/pdf) echo pdf ;;
+    application/msword|*wordprocessingml*|*opendocument.text*|*/rtf) echo document ;;
+    application/vnd.ms-excel|*spreadsheetml*|*opendocument.spreadsheet*|text/csv) echo spreadsheet ;;
+    application/vnd.ms-powerpoint|*presentationml*|*opendocument.presentation*) echo presentation ;;
+    image/png|image/jpeg|image/webp|image/bmp|image/x-ms-bmp|image/tiff|image/gif|image/jxl|image/svg+xml|\
+    image/vnd.microsoft.icon|image/x-icon) echo image ;;
+    video/*|audio/*|application/vnd.ms-asf|application/x-matroska|application/ogg)
+      if has_stream "$1" v; then echo video; else echo audio; fi ;;
+    *) echo unknown ;;
+  esac
+}
+
+same_format() {  # same_format <ext> <target>
+  case "$1:$2" in
+    jpeg:jpg|jpe:jpg|jfif:jpg|oga:ogg|opus:ogg) return 0 ;;
+    *) [ "$1" = "$2" ] ;;
+  esac
+}
+
+# LibreOffice headless with a throwaway profile, so it works even if LibreOffice is open
+office() {  # office <target> <input> <output> [infilter]
+  local tmp st=1; tmp="$(mktemp -d)"   # runs in a subshell: cleans up after itself
+  local extra=(); [ -n "${4:-}" ] && extra=("--infilter=$4")
+  soffice -env:UserInstallation="file://$tmp/profile" --headless "${extra[@]}" \
+    --convert-to "$1" --outdir "$tmp/out" "$2" >"$tmp/log" 2>&1
+  local r=("$tmp/out"/*)
+  if [ -e "${r[0]}" ]; then mv -f -- "${r[0]}" "$3" 2>&1; st=$?; else tail -2 "$tmp/log"; fi
+  rm -rf -- "$tmp"
+  return $st
+}
+
+ff() { ffmpeg -nostdin -hide_banner -loglevel error -y "$@"; }
+EVEN='scale=trunc(iw/2)*2:trunc(ih/2)*2'
+h264() {  # prints H.264 encoder options: libx264, or OpenH264 where only that is available
+  local encs; encs="$(ffmpeg -hide_banner -encoders 2>/dev/null)"
+  if grep -q ' libx264 ' <<<"$encs"; then printf '%s\n' -c:v libx264 -crf 22 -preset medium
+  elif grep -q ' libopenh264 ' <<<"$encs"; then printf '%s\n' -c:v libopenh264 -b:v 8M
+  fi
+}
+NO_H264="$(t "FFmpeg has no H.264 encoder. On Fedora, install ffmpeg from RPM Fusion; on openSUSE, from Packman." \
+             "FFmpeg no tiene codificador H.264. En Fedora, instala ffmpeg de RPM Fusion; en openSUSE, de Packman.")"
+
+# ImageMagick reads special syntax in file names ("%d", "[0]", "label:"...). Give it a
+# symlink with a plain name instead of the user's file name.
+im_in() {  # im_in <file>  → sets $REPLY to a safe path (same extension) to the same file
+  local d e; d="$(mktemp -d)"; TMPS+=("$d"); e="$(ext_of "$1")"
+  ln -s -- "$(readlink -f -- "$1")" "$d/in${e:+.$e}"
+  REPLY="$d/in${e:+.$e}"
+}
+
+im_frame() {  # frame of a (possibly multi-frame) image to use for single-image outputs
+  if [ "$(ext_of "$1")" = ico ]; then  # the largest size stored in the icon
+    "${IDENTIFY[@]}" -format '%p %w\n' "$1" 2>/dev/null | sort -k2n | tail -1 | cut -d' ' -f1
+  else echo 0; fi
+}
+
+# --- Checks shared by every mode ----------------------------------------------------------------
+files=()
+for f in "$@"; do
+  case "$f" in /*) ;; *) f="./$f" ;; esac   # a relative name like "-x.png" must not look like an option
+  case "$f" in
+    */kioexec/*)  # Dolphin downloaded a remote file to a temporary copy: the result would be lost
+      error "$(t "Convert To only works with files in local folders." \
+                 "Convertir a solo funciona con archivos en carpetas locales.")"; exit 1 ;;
+  esac
+  files+=("$f")
+done
+set -- "${files[@]}"
+
+# --- Merge several images into one PDF ------------------------------------------------------------
+if [ "$fmt" = pdf-merge ]; then
+  for f in "$@"; do
+    [ "$(kind_of "$f")" = image ] || { error "$(t "Not an image: ${f##*/}" "No es una imagen: ${f##*/}")"; exit 1; }
+  done
+  dir="$(dirname -- "$1")"
+  [ -w "$dir" ] || { error "$(t "The folder is read-only: $dir" "La carpeta es de solo lectura: $dir")"; exit 1; }
+  need_im; need pdfunite poppler-utils
+  notify "$(t "Merging $# images into one PDF…" "Uniendo $# imágenes en un PDF…")"
+  work="$(mktemp -d)"; TMPS+=("$work"); pages=(); n=0; err=""
+  for f in "$@"; do  # one image at a time keeps memory low
+    n=$((n+1)); p="$work/$(printf '%05d' $n).pdf"
+    im_in "$f"; safe="$REPLY"
+    err="$("${IM[@]}" "${safe}[$(im_frame "$safe")]" -auto-orient -units PixelsPerInch -density 150 -quality 92 "$p" 2>&1)" || break
+    pages+=("$p")
+  done
+  if [ ${#pages[@]} -eq $# ] && tmpfile "$dir" pdf && out="$REPLY" && err="$(pdfunite "${pages[@]}" "$out" 2>&1)" &&
+     [ -s "$out" ] && publish "$out" "$dir/$(t images imágenes)" pdf; then
+    notify "$(t "Done: ${final##*/} ($# images)" "Listo: ${final##*/} ($# imágenes)")"; exit 0
+  fi
+  grep -q -i 'not authorized\|security policy' <<<"$err" &&
+    err="$(t "ImageMagick's security policy does not allow writing PDF files (policy.xml)." \
+             "La política de seguridad de ImageMagick no permite crear PDF (policy.xml).")"
+  error "$(t 'Could not create the PDF:' 'No se pudo crear el PDF:')${NL}$(tail -3 <<<"${err:-?}")"; exit 1
+fi
+
+# --- Convert each file ----------------------------------------------------------------------------
+[[ $# -gt 1 || "$fmt" =~ ^(mp4|mkv|webm|gif|docx|odt|pdf|xlsx|ods|pptx|odp)$ ]] &&
+  notify "$(t "Converting $# file(s) to ${fmt^^}…" "Convirtiendo $# archivo(s) a ${fmt^^}…")"
+
+ok=0; fail=0; errs=""
+fail_with() { fail=$((fail+1)); errs+="• $name: $1${NL}"; }
+last_lines() { tail -2 <<<"$1" | tr '\n' ' '; }
+
+for f in "$@"; do
+  name="${f##*/}"
+  if [ ! -f "$f" ]; then fail_with "$(t "file not found" "no se encontró el archivo")"; continue; fi
+  ext="$(ext_of "$f")"; base="${f%.*}"; [ -z "$ext" ] && base="$f"
+  dir="$(dirname -- "$f")"
+  kind="$(kind_of "$f")"
+  if [[ " ${TARGETS[$kind]:-} " != *" $fmt "* ]] || same_format "$ext" "$fmt"; then
+    fail_with "$(t "can't be converted to .$fmt" "no se puede convertir a .$fmt")"; continue
+  fi
+  if [ ! -w "$dir" ]; then fail_with "$(t "the folder is read-only" "la carpeta es de solo lectura")"; continue; fi
+
+  # PDF → images: one page goes next to the PDF; several go into a new folder "name (pages)"
+  if [ "$kind" = pdf ] && { [ "$fmt" = png ] || [ "$fmt" = jpg ]; }; then
+    need pdftoppm poppler-utils
+    npages="$(pdfinfo "$f" 2>/dev/null | sed -n 's/^Pages: *//p')"
+    if [ "${npages:-0}" = 1 ]; then
+      tmpfile "$dir" "$fmt"; out="$REPLY"
+      if log="$(pdftoppm -r 150 "-${fmt/jpg/jpeg}" -singlefile "$f" "${out%.*}" 2>&1)" && [ -s "$out" ] &&
+         publish "$out" "$base" "$fmt"; then ok=$((ok+1))
+      else rm -f -- "$out"; fail_with "$(last_lines "${log:-$(t 'no result file was produced' 'no se generó el archivo de resultado')}")"; fi
+      continue
+    fi
+    n=0; pdir="$base ($(t pages páginas))"
+    until mkdir -- "$pdir" 2>/dev/null; do  # mkdir is atomic: an existing folder is never reused
+      n=$((n+1)); pdir="$base ($(t pages páginas)) ($n)"
+      [ $n -lt 100 ] || { pdir=""; break; }
+    done
+    if [ -n "$pdir" ] && log="$(pdftoppm -r 150 "-${fmt/jpg/jpeg}" "$f" "$pdir/${name%.*}" 2>&1)"; then
+      shopt -s nullglob; made=("$pdir"/*."$fmt"); shopt -u nullglob
+      if [ ${#made[@]} -gt 0 ]; then ok=$((ok+1)); continue; fi
+    fi
+    [ -n "$pdir" ] && rm -rf -- "$pdir"
+    fail_with "$(last_lines "${log:-$(t 'no result file was produced' 'no se generó el archivo de resultado')}")"; continue
+  fi
+
+  if tmpfile "$dir" "$fmt"; then out="$REPLY"; else
+    fail_with "$(t "could not write in the folder" "no se pudo escribir en la carpeta")"; continue
+  fi
+  log=""; st=0
+  case "$kind:$fmt" in
+    pdf:docx)
+      if has_pdf2docx; then
+        log="$("$PDF2DOCX_PY" -W ignore -c 'import sys; from pdf2docx import parse; parse(sys.argv[1], sys.argv[2])' "$f" "$out" 2>&1)" || st=$?
+      else  # fallback: LibreOffice (text boxes, worse layout)
+        need soffice libreoffice; log="$(office 'docx:MS Word 2007 XML' "$f" "$out" writer_pdf_import)" || st=$?
+      fi ;;
+    pdf:txt) need pdftotext poppler-utils; log="$(pdftotext -layout "$f" "$out" 2>&1)" || st=$? ;;
+    document:*|spreadsheet:*|presentation:*)
+      need soffice libreoffice; log="$(office "$fmt" "$f" "$out")" || st=$? ;;
+    image:*)
+      need_im
+      im_in "$f"; src="$REPLY"
+      case "$fmt" in
+        png|jpg|ico) src+="[$(im_frame "$src")]" ;;   # one frame of animated/multi-page images
+        webp) [ "$ext" = gif ] || src+="[$(im_frame "$src")]" ;;  # animated GIF stays animated
+      esac
+      opts=(-auto-orient)
+      case "$fmt" in
+        jpg)  opts+=(-background white -alpha remove -alpha off -quality 92) ;;
+        pdf)  opts+=(-units PixelsPerInch -density 150 -quality 92) ;;
+        ico)  opts+=(-background none -resize 256x256 -gravity center -extent 256x256
+                     -define "icon:auto-resize=256,128,64,48,32,16") ;;
+      esac
+      log="$("${IM[@]}" "$src" "${opts[@]}" "$out" 2>&1)" || st=$?
+      if grep -q -i 'not authorized\|security policy' <<<"$log"; then
+        log="$(t "ImageMagick's security policy does not allow this conversion (policy.xml)." \
+                 "La política de seguridad de ImageMagick no permite esta conversión (policy.xml).")"
+      fi ;;
+    video:mp4)
+      need ffmpeg ffmpeg; mapfile -t enc < <(h264)
+      if [ ${#enc[@]} -eq 0 ]; then log="$NO_H264"; st=1
+      else log="$(ff -i "$f" -map 0:v:0 -map '0:a?' -sn -vf "$EVEN" "${enc[@]}" -pix_fmt yuv420p \
+                    -c:a aac -b:a 160k -movflags +faststart "$out" 2>&1)" || st=$?; fi ;;
+    video:mkv)  # lossless remux first; re-encode only if the streams don't fit in MKV
+      need ffmpeg ffmpeg
+      if ! log="$(ff -i "$f" -map 0 -map '-0:d?' -c copy "$out" 2>&1)"; then
+        mapfile -t enc < <(h264)
+        [ ${#enc[@]} -gt 0 ] || enc=(-c:v libvpx-vp9 -crf 32 -b:v 0)
+        log="$(ff -i "$f" -map 0:v:0 -map '0:a?' -sn -vf "$EVEN" "${enc[@]}" -pix_fmt yuv420p -c:a aac "$out" 2>&1)" || st=$?
+      fi ;;
+    video:webm)
+      need ffmpeg ffmpeg
+      log="$(ff -i "$f" -map 0:v:0 -map '0:a?' -sn -vf "$EVEN" -c:v libvpx-vp9 -crf 32 -b:v 0 -row-mt 1 \
+               -c:a libopus -b:a 128k "$out" 2>&1)" || st=$? ;;
+    video:gif)
+      need ffmpeg ffmpeg
+      log="$(ff -i "$f" -map 0:v:0 \
+               -vf "fps=12,scale='min(640,iw)':-2:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" \
+               "$out" 2>&1)" || st=$? ;;
+    video:*|audio:*)  # audio outputs
+      need ffmpeg ffmpeg
+      if ! has_stream "$f" a; then log="$(t "it has no audio track" "no tiene pista de audio")"; st=1
+      else
+        case "$fmt" in
+          mp3)  a=(-c:a libmp3lame -q:a 2) ;;
+          ogg)  a=(-c:a libopus -b:a 128k) ;;
+          flac) a=(-c:a flac) ;;
+          m4a)  a=(-c:a aac -b:a 192k) ;;
+          wav)  bits="$(ffprobe -v error -select_streams a:0 -show_entries stream=bits_per_raw_sample -of csv=p=0 "$f" 2>/dev/null)"
+                if [[ "$bits" =~ ^[0-9]+$ ]] && [ "$bits" -gt 16 ]; then a=(-c:a pcm_s24le); else a=(-c:a pcm_s16le); fi ;;
+        esac
+        log="$(ff -i "$f" -map 0:a:0 -vn "${a[@]}" "$out" 2>&1)" || st=$?
+      fi ;;
+  esac
+
+  if [ $st -eq 0 ] && [ -s "$out" ] && publish "$out" "$base" "$fmt"; then
+    ok=$((ok+1))
+  else
+    rm -f -- "$out"
+    fail_with "$(last_lines "${log:-$(t 'no result file was produced' 'no se generó el archivo de resultado')}")"
+  fi
+done
+
+[ $ok -gt 0 ] && notify "$(t "Done: $ok file(s) converted to ${fmt^^}" "Listo: $ok archivo(s) convertido(s) a ${fmt^^}")"
+if [ $fail -gt 0 ]; then
+  error "$(t "Could not convert $fail file(s):" "No se pudo convertir $fail archivo(s):")${NL}${NL}$errs"
+  exit 1
+fi
+exit 0

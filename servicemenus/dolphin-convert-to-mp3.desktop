@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Service
+MimeType=video/*;audio/*;
+ExcludeServiceTypes=audio/mpeg,audio/x-mpegurl,audio/mpegurl,audio/x-scpls,audio/x-ms-asx,audio/midi,audio/x-midi,audio/prs.sid
+Actions=convertto-60-mp3;
+X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
+X-KDE-Submenu=Convert to
+X-KDE-Submenu[es]=Convertir a
+
+[Desktop Action convertto-60-mp3]
+Name=MP3 audio (.mp3)
+Name[es]=Audio MP3 (.mp3)
+Icon=audio-mpeg
+Exec=@BIN@ mp3 %F

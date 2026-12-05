@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/vnd.ms-excel;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.oasis.opendocument.spreadsheet;text/csv;
+ExcludeServiceTypes=application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+Actions=convertto-20-xlsx;
+X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
+X-KDE-Submenu=Convert to
+X-KDE-Submenu[es]=Convertir a
+
+[Desktop Action convertto-20-xlsx]
+Name=Excel (.xlsx)
+Name[es]=Excel (.xlsx)
+Icon=x-office-spreadsheet
+Exec=@BIN@ xlsx %F

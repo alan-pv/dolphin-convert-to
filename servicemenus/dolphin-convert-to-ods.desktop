@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/vnd.ms-excel;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.oasis.opendocument.spreadsheet;text/csv;
+ExcludeServiceTypes=application/vnd.oasis.opendocument.spreadsheet
+Actions=convertto-21-ods;
+X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
+X-KDE-Submenu=Convert to
+X-KDE-Submenu[es]=Convertir a
+
+[Desktop Action convertto-21-ods]
+Name=LibreOffice Calc (.ods)
+Name[es]=LibreOffice Calc (.ods)
+Icon=x-office-spreadsheet
+Exec=@BIN@ ods %F

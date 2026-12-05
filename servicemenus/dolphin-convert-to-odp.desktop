@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/vnd.ms-powerpoint;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.oasis.opendocument.presentation;
+ExcludeServiceTypes=application/vnd.oasis.opendocument.presentation
+Actions=convertto-31-odp;
+X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
+X-KDE-Submenu=Convert to
+X-KDE-Submenu[es]=Convertir a
+
+[Desktop Action convertto-31-odp]
+Name=LibreOffice Impress (.odp)
+Name[es]=LibreOffice Impress (.odp)
+Icon=x-office-presentation
+Exec=@BIN@ odp %F

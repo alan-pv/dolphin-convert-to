@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/vnd.ms-excel;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.oasis.opendocument.spreadsheet;text/csv;
+ExcludeServiceTypes=text/csv
+Actions=convertto-22-csv;
+X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
+X-KDE-Submenu=Convert to
+X-KDE-Submenu[es]=Convertir a
+
+[Desktop Action convertto-22-csv]
+Name=CSV (.csv)
+Name[es]=CSV (.csv)
+Icon=text-csv
+Exec=@BIN@ csv %F

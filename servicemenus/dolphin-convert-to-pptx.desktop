@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/vnd.ms-powerpoint;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.oasis.opendocument.presentation;
+ExcludeServiceTypes=application/vnd.openxmlformats-officedocument.presentationml.presentation
+Actions=convertto-30-pptx;
+X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
+X-KDE-Submenu=Convert to
+X-KDE-Submenu[es]=Convertir a
+
+[Desktop Action convertto-30-pptx]
+Name=PowerPoint (.pptx)
+Name[es]=PowerPoint (.pptx)
+Icon=x-office-presentation
+Exec=@BIN@ pptx %F

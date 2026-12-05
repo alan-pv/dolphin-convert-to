@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Service
+MimeType=application/pdf;image/png;image/jpeg;image/webp;image/bmp;image/tiff;image/gif;image/jxl;image/svg+xml;image/vnd.microsoft.icon;image/x-icon;
+ExcludeServiceTypes=image/jpeg,image/x-dcraw
+Actions=convertto-41-jpg;
+X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
+X-KDE-Submenu=Convert to
+X-KDE-Submenu[es]=Convertir a
+
+[Desktop Action convertto-41-jpg]
+Name=JPG image (.jpg)
+Name[es]=Imagen JPG (.jpg)
+Icon=image-jpeg
+Exec=@BIN@ jpg %F

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Service
+MimeType=video/*;
+ExcludeServiceTypes=video/x-matroska
+Actions=convertto-51-mkv;
+X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
+X-KDE-Submenu=Convert to
+X-KDE-Submenu[es]=Convertir a
+
+[Desktop Action convertto-51-mkv]
+Name=MKV video (.mkv)
+Name[es]=Video MKV (.mkv)
+Icon=video-x-matroska
+Exec=@BIN@ mkv %F
