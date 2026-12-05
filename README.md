@@ -20,7 +20,7 @@ PDFs, images, video and audio, all in one *Convert to* submenu for KDE Plasma 6.
 
 | Right-click on | Convert to |
 |---|---|
-| PDF | Word (.docx), Text (.txt), PNG or JPG (one image per page, in a new folder) |
+| PDF | Word (.docx), Text (.txt), PNG or JPG (one image per page; several pages go in a new folder) |
 | Word, ODT, RTF | PDF, Word (.docx), LibreOffice Writer (.odt), Text (.txt) |
 | Excel, ODS, CSV | PDF, Excel (.xlsx), LibreOffice Calc (.ods), CSV |
 | PowerPoint, ODP | PDF, PowerPoint (.pptx), LibreOffice Impress (.odp) |
@@ -54,6 +54,9 @@ PDFs, images, video and audio, all in one *Convert to* submenu for KDE Plasma 6.
 
 ¹ The default `ffmpeg-free` (Fedora) and openSUSE builds have no H.264 encoder, which MP4
 output needs. Everything else works with them.
+
+On Debian, Ubuntu and KDE neon, ImageMagick's default security policy does not allow creating
+PDFs. Install `img2pdf` (`sudo apt install img2pdf`) for Image → PDF and Merge into one PDF.
 
 **PDF → Word** uses [pdf2docx](https://github.com/ArtifexSoftware/pdf2docx), which the
 installer sets up in its own virtualenv (`~/.local/share/dolphin-convert-to/venv`). It needs
@@ -116,7 +119,7 @@ dolphin-convert-to --help
 | Output | Settings |
 |---|---|
 | MP4 | H.264 (CRF 22) + AAC 160 kb/s, `faststart` for web playback |
-| MKV | Lossless remux when possible, otherwise H.264 + AAC |
+| MKV | Lossless remux when possible (MP4 subtitles become SRT), otherwise H.264 + AAC |
 | WebM | VP9 (CRF 32) + Opus 128 kb/s |
 | GIF | 12 fps, at most 640 px wide, optimized palette |
 | MP3 / OGG / M4A | LAME VBR ~190 kb/s / Opus 128 kb/s / AAC 192 kb/s |

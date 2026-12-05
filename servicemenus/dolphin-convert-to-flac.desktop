@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Service
 MimeType=audio/*;
-ExcludeServiceTypes=audio/flac,audio/x-flac,audio/x-mpegurl,audio/mpegurl,audio/x-scpls,audio/x-ms-asx,audio/midi,audio/x-midi,audio/prs.sid
+ExcludeServiceTypes=audio/flac,audio/x-flac,audio/x-mpegurl,audio/mpegurl,audio/x-scpls,audio/x-ms-asx,audio/midi,audio/x-midi,audio/prs.sid,audio/x-iriver-pla,audio/x-amzxml
 Actions=convertto-63-flac;
 X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
 X-KDE-Submenu=Convert to

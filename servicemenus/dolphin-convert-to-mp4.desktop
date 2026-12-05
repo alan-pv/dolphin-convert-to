@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Service
 MimeType=video/*;
-ExcludeServiceTypes=video/mp4
+ExcludeServiceTypes=video/mp4,video/vnd.mpegurl,video/mlt-playlist
 Actions=convertto-50-mp4;
 X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
 X-KDE-Submenu=Convert to

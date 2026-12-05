@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Service
 MimeType=video/*;
-ExcludeServiceTypes=video/webm
+ExcludeServiceTypes=video/webm,video/vnd.mpegurl,video/mlt-playlist
 Actions=convertto-52-webm;
 X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
 X-KDE-Submenu=Convert to

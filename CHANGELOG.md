@@ -13,7 +13,8 @@ First public release.
 - Only sensible options are shown: never to the same format, and with several files
   selected only the formats they have in common. Local folders only.
 - PDF → Word with pdf2docx (installed into its own virtualenv), with a LibreOffice fallback.
-- PDF → images (a folder with one image per page), images → one merged PDF.
+- PDF → images (one image per page; several pages go in a new folder), images → one merged
+  PDF (uses img2pdf where ImageMagick's policy forbids writing PDF).
 - Results never overwrite anything and appear only when complete; temporary files are
   always cleaned up.
 - Notifications when a conversion finishes, and a clear message when a program is missing.

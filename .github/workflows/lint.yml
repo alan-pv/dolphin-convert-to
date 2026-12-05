@@ -12,7 +12,7 @@ jobs:
       - name: Service menus are up to date
         run: |
           python3 tools/gen-servicemenus.py
-          git diff --exit-code servicemenus
+          test -z "$(git status --porcelain -- servicemenus)" || { git status --short servicemenus; exit 1; }
       - name: Validate .desktop files
         run: |
           sudo apt-get install -y desktop-file-utils >/dev/null

@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Service
 MimeType=audio/*;
-ExcludeServiceTypes=audio/mp4,audio/x-m4a,audio/x-mpegurl,audio/mpegurl,audio/x-scpls,audio/x-ms-asx,audio/midi,audio/x-midi,audio/prs.sid
+ExcludeServiceTypes=audio/mp4,audio/x-m4a,audio/x-mpegurl,audio/mpegurl,audio/x-scpls,audio/x-ms-asx,audio/midi,audio/x-midi,audio/prs.sid,audio/x-iriver-pla,audio/x-amzxml
 Actions=convertto-64-m4a;
 X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
 X-KDE-Submenu=Convert to

@@ -36,8 +36,9 @@ AUDIO = ["audio/*"]
 # camera RAW files are subclasses of image/tiff; playlists and MIDI are audio/*.
 NOT_IMAGES = ["image/x-dcraw"]
 NOT_AUDIO = ["audio/x-mpegurl", "audio/mpegurl", "audio/x-scpls", "audio/x-ms-asx", "audio/midi",
-             "audio/x-midi", "audio/prs.sid"]
-OGG = ["audio/ogg", "audio/x-vorbis+ogg", "audio/x-opus+ogg", "audio/x-flac+ogg"]
+             "audio/x-midi", "audio/prs.sid", "audio/x-iriver-pla", "audio/x-amzxml"]
+NOT_VIDEO = ["video/vnd.mpegurl", "video/mlt-playlist"]  # playlists / video editor projects
+OGG = ["audio/ogg", "audio/x-vorbis+ogg", "audio/x-opus+ogg", "audio/x-flac+ogg", "audio/x-speex+ogg"]
 
 # key, format passed to the script, English name, Spanish name, icon, source types, excluded types, extra keys
 TARGETS = [
@@ -104,6 +105,8 @@ for key, fmt, en, es, icon, sources, exclude, extra in TARGETS:
         exclude = exclude + NOT_IMAGES
     if any(t in AUDIO for t in sources):
         exclude = exclude + NOT_AUDIO
+    if any(t in VIDEO for t in sources):
+        exclude = exclude + NOT_VIDEO
     if exclude:
         lines.append("ExcludeServiceTypes=" + ",".join(exclude))
     lines += [f"{k}={v}" for k, v in extra.items()]

@@ -60,7 +60,7 @@ t() { if [ $ES = 1 ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 NL=$'\n'
 TITLE="$(t 'Convert to' 'Convertir a')"
 
-notify() { notify-send -a "Convert To" -i document-export "$1" 2>/dev/null || true; }
+notify() { notify-send -a "Convert To" -i document-export "$TITLE" "$1" 2>/dev/null || true; }
 error()  {  # error <message with real newlines>
   printf '%s\n' "$1" >&2
   if command -v kdialog >/dev/null; then kdialog --title "$TITLE" --error "$1" 2>/dev/null
@@ -90,6 +90,7 @@ trap 'exit 130' INT TERM
 tmpfile() {  # tmpfile <dir> <ext>  → sets $REPLY (not printed: TMPS must be updated in this shell)
   REPLY="$(mktemp -p "$1" --suffix=".$2" .dolphin-convert-to.XXXXXX 2>/dev/null)" || return 1
   TMPS+=("$REPLY")
+  chmod "$(printf '%o' $((0666 & ~0$(umask))))" -- "$REPLY"   # mktemp creates 0600; use the usual mode
 }
 
 exists() { [ -e "$1" ] || [ -L "$1" ]; }
@@ -114,7 +115,7 @@ publish() {  # publish <tmp> <base> <ext>  → sets $final
   return 1
 }
 
-ext_of() { local n="${1##*/}"; case "$n" in *.*) n="${n##*.}"; printf '%s' "${n,,}" ;; esac; }
+ext_of() { local n="${1##*/}"; n="${n#.}"; case "$n" in *.*) n="${n##*.}"; printf '%s' "${n,,}" ;; esac; }
 
 has_stream() {  # has_stream <file> <v|a>  (cover art does not count as video)
   local out
@@ -130,8 +131,12 @@ kind_of() {  # kind_of <file>
     xls|xlsx|xlsm|xlsb|xlt|xltx|xltm|ods|ots|fods|csv) echo spreadsheet; return ;;
     ppt|pptx|pptm|pps|ppsx|pot|potx|potm|odp|otp|fodp) echo presentation; return ;;
     png|apng|jpg|jpeg|jpe|jfif|webp|bmp|dib|tif|tiff|gif|jxl|svg|svgz|ico) echo image; return ;;
-    mp4|m4v|mkv|webm|mov|avi|wmv|flv|mpeg|mpg|3gp|ts|mts|m2ts|ogv|vob) echo video; return ;;
-    mp3|ogg|oga|opus|wav|flac|m4a|aac|wma|mka|aif|aiff|ape|wv|ac3|amr) echo audio; return ;;
+    mp4|m4v|mkv|mk3d|webm|mov|avi|divx|wmv|asf|flv|f4v|mpeg|mpg|mpe|m2v|3gp|3g2|ts|mts|m2ts|vob|mjpeg|mjpg)
+      echo video; return ;;
+    mp3|mp2|oga|opus|spx|wav|flac|m4a|m4b|aac|wma|mka|aif|aiff|aifc|caf|ape|wv|tta|mpc|dts|ac3|amr|au|snd|voc)
+      echo audio; return ;;
+    ogg|ogv)  # Ogg holds audio or video (Theora)
+      if has_stream "$1" v; then echo video; else echo audio; fi; return ;;
   esac
   # No extension or an unknown one: look at the content
   case "$(file -b --mime-type -- "$1" 2>/dev/null)" in
@@ -156,7 +161,7 @@ same_format() {  # same_format <ext> <target>
 
 # LibreOffice headless with a throwaway profile, so it works even if LibreOffice is open
 office() {  # office <target> <input> <output> [infilter]
-  local tmp st=1; tmp="$(mktemp -d)"   # runs in a subshell: cleans up after itself
+  local tmp st=1; tmp="$(mktemp -d)" || return 1   # runs in a subshell: cleans up after itself
   local extra=(); [ -n "${4:-}" ] && extra=("--infilter=$4")
   soffice -env:UserInstallation="file://$tmp/profile" --headless "${extra[@]}" \
     --convert-to "$1" --outdir "$tmp/out" "$2" >"$tmp/log" 2>&1
@@ -180,7 +185,7 @@ NO_H264="$(t "FFmpeg has no H.264 encoder. On Fedora, install ffmpeg from RPM Fu
 # ImageMagick reads special syntax in file names ("%d", "[0]", "label:"...). Give it a
 # symlink with a plain name instead of the user's file name.
 im_in() {  # im_in <file>  → sets $REPLY to a safe path (same extension) to the same file
-  local d e; d="$(mktemp -d)"; TMPS+=("$d"); e="$(ext_of "$1")"
+  local d e; d="$(mktemp -d)" || exit 1; TMPS+=("$d"); e="$(ext_of "$1")"
   ln -s -- "$(readlink -f -- "$1")" "$d/in${e:+.$e}"
   REPLY="$d/in${e:+.$e}"
 }
@@ -189,6 +194,20 @@ im_frame() {  # frame of a (possibly multi-frame) image to use for single-image 
   if [ "$(ext_of "$1")" = ico ]; then  # the largest size stored in the icon
     "${IDENTIFY[@]}" -format '%p %w\n' "$1" 2>/dev/null | sort -k2n | tail -1 | cut -d' ' -f1
   else echo 0; fi
+}
+
+# Image → PDF. Debian/Ubuntu's ImageMagick 6 forbids writing PDF by default (policy.xml);
+# then use img2pdf if it is installed.
+im_pdf() {  # im_pdf <imagemagick input> <output.pdf>  → errors on stdout
+  local log png
+  log="$("${IM[@]}" -background none "$1" -auto-orient -units PixelsPerInch -density 150 -quality 92 "$2" 2>&1)" && return 0
+  if grep -q -i 'not authorized\|security policy' <<<"$log" && command -v img2pdf >/dev/null; then
+    png="$(mktemp --suffix=.png)" || return 1
+    if "${IM[@]}" -background none "$1" -auto-orient -units PixelsPerInch -density 150 "$png" 2>/dev/null &&
+       img2pdf -o "$2" "$png" 2>/dev/null; then rm -f -- "$png"; return 0; fi
+    rm -f -- "$png"
+  fi
+  printf '%s\n' "$log"; return 1
 }
 
 # --- Checks shared by every mode ----------------------------------------------------------------
@@ -213,11 +232,11 @@ if [ "$fmt" = pdf-merge ]; then
   [ -w "$dir" ] || { error "$(t "The folder is read-only: $dir" "La carpeta es de solo lectura: $dir")"; exit 1; }
   need_im; need pdfunite poppler-utils
   notify "$(t "Merging $# images into one PDF…" "Uniendo $# imágenes en un PDF…")"
-  work="$(mktemp -d)"; TMPS+=("$work"); pages=(); n=0; err=""
+  work="$(mktemp -d)" || exit 1; TMPS+=("$work"); pages=(); n=0; err=""
   for f in "$@"; do  # one image at a time keeps memory low
     n=$((n+1)); p="$work/$(printf '%05d' $n).pdf"
     im_in "$f"; safe="$REPLY"
-    err="$("${IM[@]}" "${safe}[$(im_frame "$safe")]" -auto-orient -units PixelsPerInch -density 150 -quality 92 "$p" 2>&1)" || break
+    err="$(im_pdf "${safe}[$(im_frame "$safe")]" "$p")" || break
     pages+=("$p")
   done
   if [ ${#pages[@]} -eq $# ] && tmpfile "$dir" pdf && out="$REPLY" && err="$(pdfunite "${pages[@]}" "$out" 2>&1)" &&
@@ -225,8 +244,8 @@ if [ "$fmt" = pdf-merge ]; then
     notify "$(t "Done: ${final##*/} ($# images)" "Listo: ${final##*/} ($# imágenes)")"; exit 0
   fi
   grep -q -i 'not authorized\|security policy' <<<"$err" &&
-    err="$(t "ImageMagick's security policy does not allow writing PDF files (policy.xml)." \
-             "La política de seguridad de ImageMagick no permite crear PDF (policy.xml).")"
+    err="$(t "ImageMagick's security policy does not allow writing PDF files. Install the \"img2pdf\" package and try again." \
+             "La política de seguridad de ImageMagick no permite crear PDF. Instala el paquete \"img2pdf\" y vuelve a intentar.")"
   error "$(t 'Could not create the PDF:' 'No se pudo crear el PDF:')${NL}$(tail -3 <<<"${err:-?}")"; exit 1
 fi
 
@@ -292,6 +311,7 @@ for f in "$@"; do
       im_in "$f"; src="$REPLY"
       case "$fmt" in
         png|jpg|ico) src+="[$(im_frame "$src")]" ;;   # one frame of animated/multi-page images
+        pdf) [[ "$ext" =~ ^tiff?$ ]] || src+="[$(im_frame "$src")]" ;;  # a multi-page TIFF keeps its pages
         webp) [ "$ext" = gif ] || src+="[$(im_frame "$src")]" ;;  # animated GIF stays animated
       esac
       opts=(-auto-orient)
@@ -301,10 +321,16 @@ for f in "$@"; do
         ico)  opts+=(-background none -resize 256x256 -gravity center -extent 256x256
                      -define "icon:auto-resize=256,128,64,48,32,16") ;;
       esac
-      log="$("${IM[@]}" "$src" "${opts[@]}" "$out" 2>&1)" || st=$?
+      if [ "$fmt" = pdf ]; then log="$(im_pdf "$src" "$out")" || st=$?
+      else log="$("${IM[@]}" -background none "$src" "${opts[@]}" "$out" 2>&1)" || st=$?; fi
       if grep -q -i 'not authorized\|security policy' <<<"$log"; then
-        log="$(t "ImageMagick's security policy does not allow this conversion (policy.xml)." \
-                 "La política de seguridad de ImageMagick no permite esta conversión (policy.xml).")"
+        if [ "$fmt" = pdf ]; then
+          log="$(t "ImageMagick's security policy does not allow writing PDF files. Install the \"img2pdf\" package and try again." \
+                   "La política de seguridad de ImageMagick no permite crear PDF. Instala el paquete \"img2pdf\" y vuelve a intentar.")"
+        else
+          log="$(t "ImageMagick's security policy does not allow this conversion (policy.xml)." \
+                   "La política de seguridad de ImageMagick no permite esta conversión (policy.xml).")"
+        fi
       fi ;;
     video:mp4)
       need ffmpeg ffmpeg; mapfile -t enc < <(h264)
@@ -313,7 +339,8 @@ for f in "$@"; do
                     -c:a aac -b:a 160k -movflags +faststart "$out" 2>&1)" || st=$?; fi ;;
     video:mkv)  # lossless remux first; re-encode only if the streams don't fit in MKV
       need ffmpeg ffmpeg
-      if ! log="$(ff -i "$f" -map 0 -map '-0:d?' -c copy "$out" 2>&1)"; then
+      if ! log="$(ff -i "$f" -map 0 -map '-0:d?' -c copy "$out" 2>&1)" &&
+         ! log="$(ff -i "$f" -map 0 -map '-0:d?' -c copy -c:s srt "$out" 2>&1)"; then  # MP4 subtitles → SRT
         mapfile -t enc < <(h264)
         [ ${#enc[@]} -gt 0 ] || enc=(-c:v libvpx-vp9 -crf 32 -b:v 0)
         log="$(ff -i "$f" -map 0:v:0 -map '0:a?' -sn -vf "$EVEN" "${enc[@]}" -pix_fmt yuv420p -c:a aac "$out" 2>&1)" || st=$?

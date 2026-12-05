@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Service
 MimeType=video/*;audio/*;
-ExcludeServiceTypes=audio/mpeg,audio/x-mpegurl,audio/mpegurl,audio/x-scpls,audio/x-ms-asx,audio/midi,audio/x-midi,audio/prs.sid
+ExcludeServiceTypes=audio/mpeg,audio/x-mpegurl,audio/mpegurl,audio/x-scpls,audio/x-ms-asx,audio/midi,audio/x-midi,audio/prs.sid,audio/x-iriver-pla,audio/x-amzxml,video/vnd.mpegurl,video/mlt-playlist
 Actions=convertto-60-mp3;
 X-KDE-Protocols=file,desktop,recentlyused,baloosearch,timeline
 X-KDE-Submenu=Convert to
