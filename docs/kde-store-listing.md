@@ -1,6 +1,6 @@
 # KDE Store listing
 
-Text to paste when publishing on https://store.kde.org (not part of the package).
+Published at https://store.kde.org/p/2383523. Text used for the listing (not part of the package).
 
 - **Category:** Dolphin Service Menus (pick the Plasma 6 one if the store shows separate categories)
 - **Title:** Convert To

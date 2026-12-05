@@ -73,6 +73,8 @@ Updating from the KDE Store reinstalls it, so the download happens again.
 1. Open Dolphin → *Configure Dolphin…* → **Context Menu**.
 2. Click **Download New Services…**, search for **Convert To** and click **Install**.
 
+Or get it from the [KDE Store page](https://store.kde.org/p/2383523).
+
 ### From a release
 
 Download `dolphin-convert-to-<version>.tar.gz` from the
