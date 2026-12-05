@@ -1,3 +1,5 @@
+<img src="previews/logo.png" alt="" width="96" align="right">
+
 # Convert To
 
 **Convert files from Dolphin's right-click menu** — documents, spreadsheets, presentations,

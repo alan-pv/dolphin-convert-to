@@ -7,6 +7,7 @@ Text to paste when publishing on https://store.kde.org (not part of the package)
 - **License:** GPLv3
 - **Source / homepage:** https://github.com/alan-pv/dolphin-convert-to
 - **File:** `dolphin-convert-to-<version>.tar.gz` from the GitHub release (or `./make-package.sh`)
+- **Logo:** `previews/logo.png` (256×256; source `icons/dolphin-convert-to.svg`)
 - **Images:** `previews/menu-pdf.png`, `menu-merge-images.png`, `menu-multiple-files.png`,
   `menu-video.png`, `menu-audio.png`, `notification.png` (the store allows several; the first one is the cover)
 - **Tags:** convert, converter, file converter, pdf, pdf to word, docx, office, libreoffice,
